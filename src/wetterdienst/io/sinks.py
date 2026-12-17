@@ -805,7 +805,7 @@ def _write_cratedb(result: ExportMixin, target: str, connspec: ConnectionString,
 
     Install Python driver::
 
-        pip install wetterdienst[cratedb] crash
+        pip install "wetterdienst[cratedb]" crash
 
     Run database::
 

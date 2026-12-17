@@ -53,7 +53,8 @@ def test_the_message_names_the_extra_the_caller_belongs_to() -> None:
     message = missing_dependency_message("Reading radar HDF5", "h5netcdf", extra="radar")
 
     assert message == (
-        "Reading radar HDF5 requires h5netcdf, which is not installed. Install it with: pip install wetterdienst[radar]"
+        "Reading radar HDF5 requires h5netcdf, which is not installed. "
+        'Install it with: pip install "wetterdienst[radar]"'
     )
 
 
@@ -61,8 +62,17 @@ def test_an_extra_the_metadata_does_not_know_is_not_repeated_back() -> None:
     """A hint that no longer matches the metadata falls back to what is there, not to a wrong name."""
     message = missing_dependency_message("Something", "h5netcdf", extra="renamed-since")
 
-    assert "wetterdienst[renamed-since]" not in message
-    assert "wetterdienst[export] or pip install wetterdienst[radar]" in message
+    assert message == (
+        "Something requires h5netcdf, which is not installed. "
+        'Install it with: pip install "wetterdienst[export]" or pip install "wetterdienst[radar]"'
+    )
+
+
+def test_the_plotting_requirement_is_quoted_for_the_shell() -> None:
+    """Keep the brackets in the pip argument when a shell interprets the hint."""
+    assert missing_dependency_message("Plotting", "altair", extra="plotting") == (
+        'Plotting requires altair, which is not installed. Install it with: pip install "wetterdienst[plotting]"'
+    )
 
 
 def test_a_package_of_no_extra_gets_no_install_line() -> None:
@@ -118,7 +128,7 @@ def test_the_restapi_command_names_its_extra(without, caplog: pytest.LogCaptureF
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
     assert [record.getMessage() for record in caplog.records if record.levelno >= logging.ERROR] == [
-        "The REST API requires fastapi, which is not installed. Install it with: pip install wetterdienst[restapi]"
+        'The REST API requires fastapi, which is not installed. Install it with: pip install "wetterdienst[restapi]"'
     ]
     assert all(record.exc_info is None for record in caplog.records)
 
@@ -138,7 +148,7 @@ def test_the_restapi_command_without_uvicorn_names_its_extra(without, caplog: py
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
     assert [record.getMessage() for record in caplog.records if record.levelno >= logging.ERROR] == [
-        "The REST API requires uvicorn, which is not installed. Install it with: pip install wetterdienst[restapi]"
+        'The REST API requires uvicorn, which is not installed. Install it with: pip install "wetterdienst[restapi]"'
     ]
     assert all(record.exc_info is None for record in caplog.records)
 
@@ -150,7 +160,7 @@ def test_interpolation_names_its_extra(without) -> None:  # noqa: ANN001
     without("wetterdienst.core.interpolate", "utm")
     request = DwdObservationRequest(parameters=[("daily", "kl")], periods="recent")
 
-    with pytest.raises(ImportError, match=r"pip install wetterdienst\[interpolation\]"):
+    with pytest.raises(ImportError, match=r'pip install "wetterdienst\[interpolation\]"'):
         request.interpolate(latlon=(50.0, 8.0))
 
 
@@ -160,7 +170,7 @@ def test_reading_radar_hdf5_names_its_extra(without) -> None:  # noqa: ANN001
 
     without("h5py", "h5py")
 
-    with pytest.raises(ImportError, match=r"pip install wetterdienst\[radar\]"):
+    with pytest.raises(ImportError, match=r'pip install "wetterdienst\[radar\]"'):
         hdf5dump("some-file.h5")
 
 
@@ -186,7 +196,7 @@ def test_an_optional_package_that_is_not_installed_raises_one_class_naming_the_e
         import_optional("duckdb", "Filtering with SQL", extra="sql")
 
     assert str(excinfo.value) == (
-        "Filtering with SQL requires duckdb, which is not installed. Install it with: pip install wetterdienst[sql]"
+        'Filtering with SQL requires duckdb, which is not installed. Install it with: pip install "wetterdienst[sql]"'
     )
     assert isinstance(excinfo.value, ImportError)
     assert isinstance(excinfo.value.__cause__, ModuleNotFoundError)
@@ -289,7 +299,7 @@ def test_a_module_not_found_by_name_is_a_missing_dependency_naming_it() -> None:
     assert isinstance(missing, MissingDependencyError)
     assert str(missing) == (
         "Writing to a SQL database requires MySQLdb, which is not installed. "
-        "Install it with: pip install wetterdienst[mysql]"
+        'Install it with: pip install "wetterdienst[mysql]"'
     )
 
 

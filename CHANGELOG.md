@@ -52,6 +52,10 @@ Types of changes:
 
 ### Fixed
 
+- Optional dependency hints quote each requirement so shells such as zsh pass the extras to pip.
+  `values --target=file://...` reports a missing parent directory before downloading data
+  (GH-4860)
+
 - The `distance` of `storm_cells` over REST is refused when infinite with a 422, as it is for
   `stations`, `values` and `statistics`, where it was a 400 from the place check.
   `filter_by_distance` with a negative distance now raises `LocationOutOfRangeError`, as a NaN or

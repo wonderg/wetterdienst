@@ -131,11 +131,14 @@ def test_a_nul_in_the_path_is_refused_where_the_path_is_read() -> None:
             id="history",
         ),
         pytest.param(["alerts"], "file://x%00.json", id="alerts"),
+        pytest.param(
+            ["values", "--provider=dwd", "--network=observation", "--parameters=daily/kl", "--all"],
+            "file://x%00.csv",
+            id="values",
+        ),
     ],
 )
-def test_the_commands_that_write_the_file_themselves_refuse_a_nul_before_they_fetch(
-    args: list[str], target: str
-) -> None:
+def test_cli_refuses_a_nul_in_a_file_target_before_the_fetch(args: list[str], target: str) -> None:
     """Exit 1 with a line, the code a `--target` that cannot be written has, and no traceback; nothing is fetched."""
     result = CliRunner().invoke(cli, [*args, f"--target={target}"])
 

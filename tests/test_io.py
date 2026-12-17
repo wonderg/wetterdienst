@@ -4363,7 +4363,7 @@ def test_an_optional_package_that_is_not_installed_never_reaches_the_caller_as_a
     with pytest.raises(MissingDependencyError) as excinfo:
         call(tmp_path)
 
-    assert f"requires {module}, which is not installed. Install it with: pip install wetterdienst[{extra}]" in str(
+    assert f'requires {module}, which is not installed. Install it with: pip install "wetterdienst[{extra}]"' in str(
         excinfo.value
     )
 
@@ -4445,7 +4445,7 @@ def test_a_netcdf_write_without_an_engine_is_a_missing_dependency(
         _one_row().to_target(f"file://{tmp_path}/obs.nc")
 
     assert str(excinfo.value) == (
-        "Writing NetCDF requires h5netcdf, which is not installed. Install it with: pip install wetterdienst[export]"
+        'Writing NetCDF requires h5netcdf, which is not installed. Install it with: pip install "wetterdienst[export]"'
     )
 
 
@@ -4456,7 +4456,7 @@ def test_a_netcdf_write_without_an_engine_is_a_missing_dependency(
             "mysql://u@localhost/db?table=t",
             ["MySQLdb"],
             "Writing to a SQL database requires MySQLdb, which is not installed. "
-            "Install it with: pip install wetterdienst[mysql]",
+            'Install it with: pip install "wetterdienst[mysql]"',
             id="mysql",
         ),
         # a bare `postgresql://` is psycopg 3, which the `postgresql` extra installs, or psycopg2
@@ -4464,7 +4464,7 @@ def test_a_netcdf_write_without_an_engine_is_a_missing_dependency(
             "postgresql://u@localhost/db?table=t",
             ["psycopg", "psycopg2"],
             "Writing to a SQL database requires psycopg, which is not installed. "
-            "Install it with: pip install wetterdienst[postgresql]",
+            'Install it with: pip install "wetterdienst[postgresql]"',
             id="postgresql",
         ),
         # a driver the target names itself, and that no extra installs, is named without an install line
@@ -4537,7 +4537,7 @@ def test_rendering_an_image_without_vl_convert_is_a_missing_dependency(
 
     assert str(excinfo.value) == (
         "Rendering an image requires vl_convert, which is not installed. "
-        "Install it with: pip install wetterdienst[plotting]"
+        'Install it with: pip install "wetterdienst[plotting]"'
     )
 
 
@@ -4549,7 +4549,7 @@ def test_rendering_an_image_without_vl_convert_is_a_missing_dependency(
             "postgresql://u@h/db",
             False,
             "Writing to a SQL database requires psycopg, which is not installed. "
-            "Install it with: pip install wetterdienst[postgresql]",
+            'Install it with: pip install "wetterdienst[postgresql]"',
             id="bare-no-psycopg",
         ),
         # psycopg is installed and does not load (no libpq): saying it is not installed would be false

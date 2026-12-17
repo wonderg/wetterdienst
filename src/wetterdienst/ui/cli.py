@@ -1599,8 +1599,7 @@ def _refuse_database_metadata(target: str | None, *, with_metadata: bool) -> Non
 def _target_path(target: str) -> str:
     """Give the path a `--target` names, or tell it cannot name one: a NUL (`%00`) is in no file name, exit 1.
 
-    Told before the fetch, as the other refusals of a target are for `history` and `alerts`, which write the file
-    themselves.
+    Told before the fetch for `values` and the commands that write their own file.
     """
     try:
         return file_target_path(target)
@@ -2759,6 +2758,17 @@ def values(
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
     if request.format == "ndjson" and (refusal := ndjson_refusal(request)) is not None:
         raise click.UsageError(refusal)
+
+    if target and target.startswith("file://"):
+        parent = Path(_target_path(target)).parent
+        try:
+            parent.stat()
+        except FileNotFoundError as e:
+            msg = f"--target directory {str(parent)!r} does not exist. Create it first."
+            raise click.ClickException(msg) from e
+        except OSError:
+            # The writer reports other filesystem errors.
+            pass
 
     api = get_timeseries_api(request.provider, request.network)
 

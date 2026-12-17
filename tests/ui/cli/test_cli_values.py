@@ -29,6 +29,7 @@ from wetterdienst.exceptions import (
     StationNotFoundError,
     WetterdienstError,
 )
+from wetterdienst.io.export import ExportMixin
 from wetterdienst.ui.cli import cli
 
 SETTINGS_VALUES = (
@@ -821,6 +822,99 @@ def test_cli_values_without_the_bufr_reader_says_what_to_install(
     assert isinstance(result.exception, SystemExit)
 
 
+@pytest.mark.parametrize("absolute", [False, True], ids=["relative", "encoded-absolute"])
+def test_cli_values_target_requires_an_existing_parent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, absolute: bool
+) -> None:
+    """Refuse the missing parent before provider lookup, then write once the directory exists."""
+    monkeypatch.chdir(tmp_path)
+    parent = tmp_path / "my data" if absolute else Path("nodir")
+    filename = parent / "kl.csv"
+    target = filename.as_uri() if absolute else "file://nodir/kl.csv"
+    lookup = MagicMock()
+    get_values = MagicMock(return_value=ExportMixin(df=pl.DataFrame({"value": [1]})))
+    monkeypatch.setattr("wetterdienst.ui.cli.get_timeseries_api", lookup)
+    monkeypatch.setattr("wetterdienst.ui.cli.get_values", get_values)
+    args = [
+        "values",
+        "--provider=dwd",
+        "--network=observation",
+        "--parameters=daily/kl",
+        "--stations=00001",
+        "--timestamp=2020-05",
+        f"--target={target}",
+    ]
+    runner = CliRunner()
+
+    result = runner.invoke(cli, args)
+
+    assert result.exit_code == 1, result.output
+    assert result.stderr == f"Error: --target directory {str(parent)!r} does not exist. Create it first.\n"
+    lookup.assert_not_called()
+    get_values.assert_not_called()
+    assert not parent.exists()
+
+    parent.mkdir()
+    result = runner.invoke(cli, args)
+
+    assert result.exit_code == 0, result.output
+    lookup.assert_called_once()
+    get_values.assert_called_once()
+    assert filename.read_text(encoding="utf-8") == "value\n1\n"
+
+
+def test_cli_values_ndjson_usage_error_precedes_missing_target_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keep the usage error for incompatible NDJSON options even when the file parent is absent."""
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(
+        cli,
+        [
+            "values",
+            "--provider=dwd",
+            "--network=observation",
+            "--parameters=daily/kl",
+            "--stations=00001",
+            "--timestamp=2020-05",
+            "--target=file://nodir/kl.csv",
+            "--format=ndjson",
+            "--with-stations",
+        ],
+    )
+
+    assert result.exit_code == 2, result.output
+    assert "Error: with_stations lists the stations of the whole answer" in result.stderr
+
+
+def test_cli_values_passes_duckdb_target_with_missing_parent_to_the_sink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Leave the DuckDB path to the sink even when its parent is missing."""
+    monkeypatch.chdir(tmp_path)
+    target = "duckdb:///missing/obs.duckdb?table=weather"
+    to_target = MagicMock()
+    values = SimpleNamespace(df=pl.DataFrame({"value": [1]}), to_target=to_target)
+    monkeypatch.setattr("wetterdienst.ui.cli.get_timeseries_api", MagicMock())
+    monkeypatch.setattr("wetterdienst.ui.cli.get_values", MagicMock(return_value=values))
+
+    result = CliRunner().invoke(
+        cli,
+        [
+            "values",
+            "--provider=dwd",
+            "--network=observation",
+            "--parameters=daily/kl",
+            "--stations=00001",
+            "--timestamp=2020-05",
+            f"--target={target}",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    to_target.assert_called_once_with(target, if_exists="replace", with_metadata=False)
+
+
 @pytest.mark.remote
 @pytest.mark.parametrize(
     ("given", "expected"),
@@ -1318,7 +1412,7 @@ def test_cli_values_without_an_optional_package_says_what_to_install(
     """
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
-    msg = "Filtering with SQL requires duckdb, which is not installed. Install it with: pip install wetterdienst[sql]"
+    msg = 'Filtering with SQL requires duckdb, which is not installed. Install it with: pip install "wetterdienst[sql]"'
 
     def refuse(**_kwargs: object) -> None:
         raise MissingDependencyError(msg)
@@ -1350,7 +1444,7 @@ def test_cli_stations_without_an_optional_package_says_what_to_install(
     """`stations --sql` without DuckDB is one logged line and exit 1, not a traceback (GH-2637)."""
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
-    msg = "Filtering with SQL requires duckdb, which is not installed. Install it with: pip install wetterdienst[sql]"
+    msg = 'Filtering with SQL requires duckdb, which is not installed. Install it with: pip install "wetterdienst[sql]"'
 
     def refuse(**_kwargs: object) -> None:
         raise MissingDependencyError(msg)
@@ -1412,7 +1506,7 @@ def test_cli_a_package_missing_after_the_values_were_collected_is_one_line(
     """
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
-    msg = "Plotting requires altair, which is not installed. Install it with: pip install wetterdienst[plotting]"
+    msg = 'Plotting requires altair, which is not installed. Install it with: pip install "wetterdienst[plotting]"'
 
     def render(**_kwargs: object) -> None:
         raise MissingDependencyError(msg)
